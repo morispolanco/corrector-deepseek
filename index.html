@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transcripción de Voz a Texto en Tiempo Real</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .main-content {
+            padding: 20px;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            position: relative;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+        }
+        
+        .section-title::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #4b6cb7;
+            margin-right: 10px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .btn-primary {
+            background-color: #4b6cb7;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #3a5999;
+        }
+        
+        .btn-secondary {
+            background-color: #e74c3c;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #c0392b;
+        }
+        
+        .btn-success {
+            background-color: #2ecc71;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #27ae60;
+        }
+        
+        .btn-copy {
+            background-color: #9b59b6;
+            color: white;
+            padding: 8px 12px;
+        }
+        
+        .btn-copy:hover {
+            background-color: #8e44ad;
+        }
+        
+        .btn:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        
+        .icon {
+            margin-right: 5px;
+        }
+        
+        .text-container {
+            position: relative;
+            margin-top: 10px;
+        }
+        
+        .text-area {
+            width: 100%;
+            min-height: 150px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            font-size: 16px;
+            resize: vertical;
+        }
+        
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 6px 10px;
+            background-color: rgba(155, 89, 182, 0.8);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .copy-btn:hover {
+            background-color: rgba(142, 68, 173, 1);
+        }
+        
+        .history {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .history-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+            position: relative;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .timestamp {
+            color: #7f8c8d;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 15px;
+            background-color: #f8f9fa;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #2ecc71;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .toast.show {
+            opacity: 1;
+        }
+        
+        @media (max-width: 600px) {
+            .controls {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Voz a Texto + Corrección (Gemini)</h1>
+            <div class="subtitle">Transcripción en tiempo real con corrección automática</div>
+        </header>
+        
+        <div class="main-content">
+            <div class="section">
+                <div class="section-title">Original</div>
+                <div class="controls">
+                    <button id="recordBtn" class="btn btn-primary">
+                        <span class="icon"><i class="fas fa-microphone"></i></span> Grabar
+                    </button>
+                    <button id="clearBtn" class="btn btn-secondary" disabled>
+                        <span class="icon"><i class="fas fa-trash"></i></span> Borrar
+                    </button>
+                </div>
+                <div class="text-container">
+                    <div id="transcript" class="text-area" placeholder="El texto transcrito aparecerá aquí..."></div>
+                    <button class="copy-btn" id="copyOriginalBtn" disabled>
+                        <i class="fas fa-copy"></i>
+                    </button>
+                </div>
+                <div class="status" id="status">Listo para comenzar</div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">Corregir con Gemini</div>
+                <div class="controls">
+                    <button id="correctBtn" class="btn btn-success" disabled>
+                        <span class="icon"><i class="fas fa-magic"></i></span> Corregir con Gemini
+                    </button>
+                    <button id="recorrectBtn" class="btn btn-primary" disabled>
+                        <span class="icon"><i class="fas fa-redo"></i></span> Re-corregir
+                    </button>
+                    <button id="clearCorrectedBtn" class="btn btn-secondary" disabled>
+                        <span class="icon"><i class="fas fa-trash"></i></span> Borrar
+                    </button>
+                </div>
+                <div class="text-container">
+                    <div id="correctedText" class="text-area" placeholder="El texto corregido aparecerá aquí..."></div>
+                    <button class="copy-btn" id="copyCorrectedBtn" disabled>
+                        <i class="fas fa-copy"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">Registros en historial</div>
+                <div id="history" class="history">
+                    <div class="history-item">
+                        <span class="timestamp">30/8/2025, 16:36:17 - 17:74 - es-ES</span>
+                        <span>29 era el estudiante hasta la reducción de su primer capítulo de tesis</span>
+                        <button class="copy-btn" style="position: static; margin-left: 10px;">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                    <div class="history-item">
+                        <span class="timestamp">30/8/2025, 18:26:09 - 43:56 - es-ES</span>
+                        <span>4 ochen de las encuestas se quedaron justificación histórica; métodos consecutivos o resultados y bibliografía reducción y complicidad.</span>
+                        <button class="copy-btn" style="position: static; margin-left: 10px;">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Transcripción de voz a texto en tiempo real | Compatible con Gemini</p>
+        </footer>
+    </div>
+
+    <div class="toast" id="toast">Texto copiado al portapapeles</div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const recordBtn = document.getElementById('recordBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const correctBtn = document.getElementById('correctBtn');
+            const recorrectBtn = document.getElementById('recorrectBtn');
+            const clearCorrectedBtn = document.getElementById('clearCorrectedBtn');
+            const transcript = document.getElementById('transcript');
+            const correctedText = document.getElementById('correctedText');
+            const status = document.getElementById('status');
+            const history = document.getElementById('history');
+            const copyOriginalBtn = document.getElementById('copyOriginalBtn');
+            const copyCorrectedBtn = document.getElementById('copyCorrectedBtn');
+            const toast = document.getElementById('toast');
+            
+            let recognition;
+            let isRecording = false;
+            let transcriptText = '';
+            
+            // Comprobar compatibilidad con el API de Web Speech
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.lang = 'es-ES';
+                
+                recognition.onstart = function() {
+                    isRecording = true;
+                    recordBtn.innerHTML = '<span class="icon"><i class="fas fa-stop-circle"></i></span> Detener';
+                    recordBtn.classList.remove('btn-primary');
+                    recordBtn.classList.add('btn-secondary');
+                    status.textContent = 'Escuchando...';
+                    status.style.color = '#2ecc71';
+                };
+                
+                recognition.onresult = function(event) {
+                    let interimTranscript = '';
+                    
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            transcriptText += event.results[i][0].transcript;
+                        } else {
+                            interimTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    
+                    transcript.innerHTML = transcriptText + '<i style="color:#aaa">' + interimTranscript + '</i>';
+                    
+                    // Habilitar botones cuando hay texto
+                    if (transcriptText.trim() !== '') {
+                        clearBtn.disabled = false;
+                        correctBtn.disabled = false;
+                        copyOriginalBtn.disabled = false;
+                    }
+                };
+                
+                recognition.onerror = function(event) {
+                    console.error('Error de reconocimiento:', event.error);
+                    status.textContent = 'Error: ' + event.error;
+                    status.style.color = '#e74c3c';
+                };
+                
+                recognition.onend = function() {
+                    isRecording = false;
+                    recordBtn.innerHTML = '<span class="icon"><i class="fas fa-microphone"></i></span> Grabar';
+                    recordBtn.classList.remove('btn-secondary');
+                    recordBtn.classList.add('btn-primary');
+                    
+                    if (transcriptText.trim() === '') {
+                        status.textContent = 'No se detectó speech. Intente nuevamente.';
+                        status.style.color = '#e74c3c';
+                    } else {
+                        status.textContent = 'Listo para corregir';
+                        status.style.color = '#2c3e50';
+                        
+                        // Añadir al historial
+                        const now = new Date();
+                        const timestamp = now.toLocaleDateString() + ', ' + now.toLocaleTimeString() + ' - es-ES';
+                        addToHistory(timestamp, transcriptText);
+                    }
+                };
+                
+            } else {
+                // Navegador no compatible
+                status.textContent = 'Su navegador no soporta la funcionalidad de reconocimiento de voz.';
+                status.style.color = '#e74c3c';
+                recordBtn.disabled = true;
+            }
+            
+            // Controlar grabación
+            recordBtn.addEventListener('click', function() {
+                if (isRecording) {
+                    recognition.stop();
+                } else {
+                    recognition.start();
+                }
+            });
+            
+            // Borrar texto original
+            clearBtn.addEventListener('click', function() {
+                transcriptText = '';
+                transcript.textContent = '';
+                clearBtn.disabled = true;
+                correctBtn.disabled = true;
+                copyOriginalBtn.disabled = true;
+                status.textContent = 'Texto borrado. Listo para comenzar.';
+                status.style.color = '#2c3e50';
+            });
+            
+            // Simular corrección con Gemini
+            correctBtn.addEventListener('click', function() {
+                status.textContent = 'Corrigiendo con Gemini...';
+                status.style.color = '#3498db';
+                
+                // Simular proceso de corrección (en una app real, aquí se conectaría con la API de Gemini)
+                setTimeout(() => {
+                    const corrected = simulateGeminiCorrection(transcriptText);
+                    correctedText.textContent = corrected;
+                    clearCorrectedBtn.disabled = false;
+                    recorrectBtn.disabled = false;
+                    copyCorrectedBtn.disabled = false;
+                    status.textContent = 'Corrección completada';
+                    status.style.color = '#2c3e50';
+                }, 1500);
+            });
+            
+            // Re-corregir
+            recorrectBtn.addEventListener('click', function() {
+                status.textContent = 'Volviendo a corregir con Gemini...';
+                status.style.color = '#3498db';
+                
+                setTimeout(() => {
+                    const corrected = simulateGeminiCorrection(transcriptText);
+                    correctedText.textContent = corrected;
+                    status.textContent = 'Corrección completada';
+                    status.style.color = '#2c3e50';
+                }, 1500);
+            });
+            
+            // Borrar texto corregido
+            clearCorrectedBtn.addEventListener('click', function() {
+                correctedText.textContent = '';
+                clearCorrectedBtn.disabled = true;
+                recorrectBtn.disabled = true;
+                copyCorrectedBtn.disabled = true;
+            });
+            
+            // Copiar texto original
+            copyOriginalBtn.addEventListener('click', function() {
+                copyToClipboard(transcriptText);
+                showToast('Texto original copiado al portapapeles');
+            });
+            
+            // Copiar texto corregido
+            copyCorrectedBtn.addEventListener('click', function() {
+                copyToClipboard(correctedText.textContent);
+                showToast('Texto corregido copiado al portapapeles');
+            });
+            
+            // Añadir funcionalidad de copiar a elementos del historial
+            document.querySelectorAll('.history-item .copy-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const text = this.parentElement.querySelector('span:not(.timestamp)').textContent;
+                    copyToClipboard(text);
+                    showToast('Texto del historial copiado al portapapeles');
+                });
+            });
+            
+            // Añadir elemento al historial
+            function addToHistory(timestamp, text) {
+                const historyItem = document.createElement('div');
+                historyItem.classList.add('history-item');
+                historyItem.innerHTML = `
+                    <span class="timestamp">${timestamp}</span>
+                    <span>${text}</span>
+                    <button class="copy-btn" style="position: static; margin-left: 10px;">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                `;
+                
+                // Añadir funcionalidad de copiar al nuevo elemento
+                historyItem.querySelector('.copy-btn').addEventListener('click', function() {
+                    copyToClipboard(text);
+                    showToast('Texto del historial copiado al portapapeles');
+                });
+                
+                history.insertBefore(historyItem, history.firstChild);
+            }
+            
+            // Simular la corrección de Gemini (función de ejemplo)
+            function simulateGeminiCorrection(text) {
+                // Esta es una simulación básica. En una aplicación real, se conectaría a la API de Gemini.
+                let corrected = text;
+                
+                // Algunas correcciones de ejemplo
+                corrected = corrected.replace(/ochen/g, 'ocho');
+                corrected = corrected.replace(/reducción/g, 'redacción');
+                corrected = corrected.replace(/complicidad/g, 'completitud');
+                corrected = corrected.replace(/consecutivos/g, 'científicos');
+                corrected = corrected.replace(/ hasta /g, ' estaba ');
+                
+                // Capitalizar primera letra
+                corrected = corrected.charAt(0).toUpperCase() + corrected.slice(1);
+                
+                return corrected;
+            }
+            
+            // Copiar texto al portapapeles
+            function copyToClipboard(text) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            
+            // Mostrar notificación toast
+            function showToast(message) {
+                toast.textContent = message;
+                toast.classList.add('show');
+                
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 2000);
+            }
+        });
+    </script>
+</body>
+</html>
